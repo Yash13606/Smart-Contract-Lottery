@@ -59,30 +59,31 @@ contract Raffle is VRFConsumerBaseV2Plus {
     /*state variables*/
     uint256 private immutable i_entranceFee;
     uint256 private immutable i_interval;
-    address payable[] private s_players;
-    uint256 private s_LastTimeStamp;
+    address payable[] private sPlayers;
+    uint256 private sLastTimeStamp;
 
     uint16 private immutable i_requestConfirmations;
     uint32 private immutable i_callbackGasLimit;
     bytes32 private immutable i_keyHash;
-    uint64 private immutable i_subscriptionId;
+    uint256 private immutable i_subscriptionId;
     bool private immutable i_enableNativePayment;
     bytes32 private immutable i_gaslane;
-    address private s_recentWinner;
+    address private sRecentWinner;
 
-    bool private s_calculatingWinner = false;
-    RaffleState private s_raffleState;
+    bool private sCalculatingWinner = false;
+    RaffleState private sRaffleState;
 
     //events
     event RaffleEntered(address indexed player);
     event WinnerPicked(address indexed player);
+    event RequestedRaffleWinner(uint256 indexed requestId);
 
     constructor(
         uint256 entranceFee,
         uint256 interval,
         address vrfCoordinator,
         bytes32 keyHash,
-        uint64 subscriptionId,
+        uint256 subscriptionId,
         bool enableNativePayment,
         bytes32 gaslane,
         uint16 requestConfirmations,
@@ -90,7 +91,7 @@ contract Raffle is VRFConsumerBaseV2Plus {
     ) VRFConsumerBaseV2Plus(vrfCoordinator) {
         i_entranceFee = entranceFee;
         i_interval = interval;
-        s_LastTimeStamp = block.timestamp;
+        sLastTimeStamp = block.timestamp;
         i_keyHash = keyHash;
         i_subscriptionId = subscriptionId;
         i_enableNativePayment = enableNativePayment;
@@ -98,7 +99,7 @@ contract Raffle is VRFConsumerBaseV2Plus {
         i_requestConfirmations = requestConfirmations;
         i_callbackGasLimit = callbackGasLimit;
 
-        s_raffleState = RaffleState.OPEN;
+        sRaffleState = RaffleState.OPEN;
     }
     function enterRaffle() external payable {
         //require(msg.value >= i_entranceFee, "Not enough ETH to enter raffle");
@@ -107,11 +108,11 @@ contract Raffle is VRFConsumerBaseV2Plus {
         if (msg.value < i_entranceFee) {
             revert SendMoreToEnterRaffle();
         }
-        if (s_raffleState != RaffleState.OPEN) {
-            revert();
+        if (sRaffleState != RaffleState.OPEN) {
+            revert Raffle__NotOpen();
         }
 
-        s_players.push(payable(msg.sender));
+        sPlayers.push(payable(msg.sender));
         //1 make the migration easier
         // 2 makes front end indexing easier
         emit RaffleEntered(msg.sender);
@@ -120,9 +121,9 @@ contract Raffle is VRFConsumerBaseV2Plus {
     function checkUpkeep(
         bytes memory
     ) public view returns (bool upkeepNeeded, bytes memory) {
-        bool timehaspasses = (block.timestamp - s_LastTimeStamp) >= i_interval;
-        bool isOpen = s_raffleState == RaffleState.OPEN;
-        bool hasplayers = s_players.length > 0;
+        bool timehaspasses = (block.timestamp - sLastTimeStamp) >= i_interval;
+        bool isOpen = sRaffleState == RaffleState.OPEN;
+        bool hasplayers = sPlayers.length > 0;
         bool hasbalance = address(this).balance > 0;
 
         upkeepNeeded = timehaspasses && isOpen && hasplayers && hasbalance;
@@ -140,13 +141,13 @@ contract Raffle is VRFConsumerBaseV2Plus {
             revert Raffle__UpkeepNotNeeded(
                 address(this).balance,
                 i_interval,
-                s_LastTimeStamp,
+                sLastTimeStamp,
                 block.timestamp,
-                s_players.length
+                sPlayers.length
             );
         }
 
-        s_raffleState = RaffleState.CALCULATING;
+        sRaffleState = RaffleState.CALCULATING;
 
         VRFV2PlusClient.RandomWordsRequest memory request = VRFV2PlusClient
             .RandomWordsRequest({
@@ -162,6 +163,7 @@ contract Raffle is VRFConsumerBaseV2Plus {
                 )
             });
         uint256 requestId = s_vrfCoordinator.requestRandomWords(request);
+        emit RequestedRaffleWinner(requestId);
     }
 
     //CEI  CHECKS, INTERACTIONS PATTEN
@@ -171,12 +173,12 @@ contract Raffle is VRFConsumerBaseV2Plus {
     ) internal override {
         //check if the request id is valid
 
-        uint256 indexofwinner = randomWords[0] % s_players.length;
-        address payable recentWinner = s_players[indexofwinner];
-        s_recentWinner = recentWinner;
-        s_raffleState = RaffleState.OPEN;
-        s_players = new address payable[](0);
-        s_LastTimeStamp = block.timestamp;
+        uint256 indexofwinner = randomWords[0] % sPlayers.length;
+        address payable recentWinner = sPlayers[indexofwinner];
+        sRecentWinner = recentWinner;
+        sRaffleState = RaffleState.OPEN;
+        sPlayers = new address payable[](0);
+        sLastTimeStamp = block.timestamp;
         emit WinnerPicked(recentWinner);
 
         //Interaction External contract interactions
@@ -196,10 +198,18 @@ contract Raffle is VRFConsumerBaseV2Plus {
     }
 
     function getRaffleState() external view returns (RaffleState) {
-        return s_raffleState;
+        return sRaffleState;
     }
 
-    function getPlayer(uint256 indexofplayer) external view returns (address){
-        return s_players[indexofplayer];
+    function getPlayer(uint256 indexofplayer) external view returns (address) {
+        return sPlayers[indexofplayer];
+    }
+
+    function getLastTimestamp() external view returns (uint256) {
+        return sLastTimeStamp;
+    }
+
+    function getRecentWinner() external view returns (address) {
+        return sRecentWinner;
     }
 }

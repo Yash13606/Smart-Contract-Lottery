@@ -8,14 +8,15 @@ import {
 import {
     MockV3Aggregator
 } from "@chainlink/contracts/src/v0.8/tests/MockV3Aggregator.sol";
+import {LinkToken} from "../test/mocks/LinkToken.sol";
 
 abstract contract CodeConstants {
     /* VRF Mock values*/
-    uint96 public MOCK_BASE_FEE = 0.25 ether;
-    uint96 public MOCK_GAS_PRICE = 1e9;
+    uint96 public mockBaseFee = 0.25 ether;
+    uint96 public mockGasPrice = 1e9;
 
     // link / eht price
-    int public MOCK_WEI_PER_LINK = 4e15;
+    int public mockWeiPerLink = 4e15;
 
     uint256 public constant sepoliaChainId = 1115511;
     uint256 public constant localChainId = 31337;
@@ -29,11 +30,13 @@ contract HelperConfig is Script, CodeConstants {
         uint256 interval;
         address vrfCoordinator;
         bytes32 keyHash;
-        uint64 subscriptionId;
+        uint256 subscriptionId;
         bool enableNativePayment;
         bytes32 gaslane;
         uint16 requestConfirmations;
         uint32 callbackGasLimit;
+        address link;
+        address account;
     }
 
     NetworkConfig public localNetworkConfig;
@@ -74,7 +77,9 @@ contract HelperConfig is Script, CodeConstants {
                 enableNativePayment: false,
                 gaslane: "0",
                 requestConfirmations: 3,
-                callbackGasLimit: 500000
+                callbackGasLimit: 500000,
+                link: 0x779877A7B0D9E8603169DdbD7836e478b4624789,
+                account: 0x0000000000000000000000000000000000000000
             });
     }
 
@@ -88,22 +93,25 @@ contract HelperConfig is Script, CodeConstants {
         //Deploy mocks and....
         vm.startBroadcast();
         VRFCoordinatorV2_5Mock vrfCoordinator = new VRFCoordinatorV2_5Mock(
-            MOCK_BASE_FEE,
-            MOCK_GAS_PRICE,
-            MOCK_WEI_PER_LINK
+            mockBaseFee,
+            mockGasPrice,
+            mockWeiPerLink
         );
+        LinkToken linkToken = new LinkToken();
         vm.stopBroadcast();
 
         localNetworkConfig = NetworkConfig({
-            entranceFee: 0,
-            interval: 0,
+            entranceFee: 0.01 ether,
+            interval: 30,
             vrfCoordinator: address(vrfCoordinator),
-            keyHash: "0",
+            keyHash: 0x787d74caea10b2b357790d5b5247c2f63d1d91572a9846f780606e4d953677ae,
             subscriptionId: 0,
             enableNativePayment: false,
-            gaslane: "0",
-            requestConfirmations: 0,
-            callbackGasLimit: 0
+            gaslane: 0x787d74caea10b2b357790d5b5247c2f63d1d91572a9846f780606e4d953677ae,
+            requestConfirmations: 3,
+            callbackGasLimit: 500000,
+            link: address(linkToken),
+            account: 0x0000000000000000000000000000000000000000
         });
 
         return localNetworkConfig;
